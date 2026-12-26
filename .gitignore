@@ -1,0 +1,12 @@
+# Personal health data and keys must never be committed.
+*.csv
+!starter/*.csv
+_local/
+*service-account*.json
+*firebase-adminsdk*.json
+*.key.json
+.env
+.firebase/
+.firebaserc
+*-debug.log
+node_modules/
