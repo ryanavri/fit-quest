@@ -3,9 +3,7 @@
 A phone web app that turns training for body recomposition into a small RPG: daily and weekly quests, a sensei, a guild manager and a boss whose health is your body fat. Plain web app with no build step, on Firebase's free Spark plan. Screenshots from Mi Fitness are read by the Gemini API.
 
 ## Demo
-[![Watch the one-minute demo](docs/demo-poster.jpg)](docs/demo.mp4)
-
-One minute, recorded with made-up sample data. Screenshot reading is simulated.
+https://github.com/user-attachments/assets/a8381344-dd01-4380-b3f8-bb40023c1fc0
 
 ## Features
 | Tab | What it shows |
