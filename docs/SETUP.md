@@ -48,19 +48,19 @@ node scripts/sync.mjs push path/to/your/csv-folder path/to/settings.csv
 
 ## 5. On the phone
 1. Open `https://YOUR-PROJECT.web.app` and sign in.
-2. Tap the gear, paste a Gemini key from https://aistudio.google.com/apikey, save.
-3. **Android (Chrome):** menu > **Add to Home screen**. **iPhone (Safari):** Share > **Add to Home Screen**.
+2. **Android (Chrome):** menu > **Add to Home screen**. **iPhone (Safari):** Share > **Add to Home Screen**.
 
 ## Day to day
 - Get what you submitted on the phone: `node scripts/sync.mjs pull some-folder`
+- Get the screenshots waiting for review: `node scripts/sync.mjs inbox some-folder`, then `inbox-done <id>...` once recorded
 - Send a new plan and coach notes: `node scripts/sync.mjs push plan.csv coach.csv`
 - Publish code changes: `firebase deploy`
 
 ## Check before relying on it
 - [ ] Your account signs in; a second account is refused.
-- [ ] A cardio screenshot shows the right numbers and appears after `pull`.
-- [ ] A strength screenshot saves your sets.
-- [ ] Sleep, steps and weight screenshots read correctly.
+- [ ] A screenshot you upload is saved by `sync.mjs inbox` and is readable.
+- [ ] A strength submission saves your sets.
+- [ ] After `inbox-done` the app no longer says it is waiting.
 - [ ] In flight mode the app still opens and shows your logs.
 
 ## Problems
@@ -70,6 +70,3 @@ node scripts/sync.mjs push path/to/your/csv-folder path/to/settings.csv
 | This account is not allowed | Run `allow` with that address |
 | `auth/operation-not-allowed` | Enable Google sign-in (step 1.2) |
 | `auth/unauthorized-domain` | Add your address under Authentication > Settings > Authorized domains |
-| Gemini returned 400 or 403 | Check the key in Settings |
-| Gemini returned 404 | Change the model name in Settings |
-| Gemini returned 429 | Free-tier limit; wait and retry |

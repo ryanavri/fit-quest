@@ -114,9 +114,19 @@
   .switch button[aria-selected="true"]::before, .start::before { content: '\25B8  '; color: var(--gold); }
   h2::before { content: ''; width: 8px; height: 18px; flex: none; background: var(--warm); transform: skewX(-20deg); }
   .monthbar h2::before, .board h2::before { flex: none; width: 8px; background: var(--warm); }
-  .arena.scene { height: auto; aspect-ratio: 6 / 7; background-image: none !important; }
+  .arena.scene { height: auto; aspect-ratio: 4 / 3; background-image: none !important; }
   .arena.scene #foe { width: 100%; height: 100%; } .arena.scene #foe img { width: 100%; height: 100%; max-height: none; object-fit: cover; filter: none; }
   .sensei img { object-position: top; }
+.sage { position: relative; aspect-ratio: 1; margin: 0 12px; overflow: hidden; background: var(--panel) center / cover; border-bottom: 2px solid var(--gold); }
+.sage img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.sage .seal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+#coach > .say { margin: 0 12px 10px; }
+.lesson summary svg { width: 24px; height: 24px; margin: 0 8px; vertical-align: middle; }
+.lesson.good summary svg { stroke: var(--cyan); } .lesson.fix summary svg { stroke: #FF4D6D; }
+.ex .counts { display: flex; gap: 12px; margin-top: 6px; }
+.ex .step { flex: 1; display: block; } .ex .step > span:last-child { display: flex; align-items: center; gap: 4px; }
+.ex .step > span > button { flex: 0 0 44px; width: 44px; min-height: 44px; margin: 0; padding: 0; font-size: 22px; }
+.ex .step > span > input { flex: 1 1 0; min-width: 0; width: 100%; margin: 0; padding: 6px 2px; text-align: center; }
   #weekform button, #found button { width: 100%; min-height: 48px; margin-top: 12px; color: var(--cream); font: inherit; font-weight: 700; }
   #weekform button { clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%); background: linear-gradient(90deg, #6B531C, #3A3325); border: 0; border-left: 4px solid var(--warm); }
   #weekfields label, .ex label { display: block; margin-top: 8px; }
@@ -129,6 +139,15 @@
   #gate { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; gap: 14px; padding: 28px; text-align: center; background: var(--night); }
   #gate[hidden] { display: none; }
   #gate h1 { font-size: 40px; } #gate button { min-width: 240px; min-height: 48px; }
+  #pending { margin: 8px 12px; }
+  #rank { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  #rank b { flex: none; width: 72px; height: 72px; display: grid; place-items: center; font-size: 48px; color: var(--gold); border: 2px solid var(--gold); border-radius: 50%; }
+  #rank div { flex: 1; } #rank strong, #rank span { display: block; }
+  #found button.plain { clip-path: none; background: transparent; border: 1px solid #3A4472; border-radius: 6px; text-align: center; padding: 6px 10px; min-height: 44px; font-weight: 600; }
+  .ex.own > label { display: block; }
   dialog { width: min(92vw, 380px); color: var(--cream); background: #1B1D26; border: 1px solid var(--gold); padding: 18px; }
   dialog::backdrop { background: rgba(0,0,0,.7); }
   dialog label { display: block; margin-top: 10px; } dialog button { width: 100%; margin-top: 10px; }
+.dish { padding: 9px 0; border-top: 1px solid var(--line); } .dish strong { color: var(--gold); } .dish p { margin: 2px 0; } .dish span { font-size: 13px; }
+.sage.guild { scroll-margin-top: 90px; }
+.guildsay { margin: 0 12px 10px; }

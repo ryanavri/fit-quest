@@ -12,6 +12,10 @@ export function workout(e, now = new Date()) {
   return { table: 'phone-workouts', rows: [{ date: day(e.date, now), kind: e.kind === 'strength' ? 'strength' : 'cardio', sport: text(e.sport),
     minutes: num(e.minutes, 600), distance_km: num(e.distance_km, 300), avg_hr: num(e.avg_hr, 230), kcal: num(e.kcal, 5000), at: stamp(now) }] };
 }
+export function upload(e, now = new Date()) {
+  const quest = e.quest === 'weekly' ? 'weekly' : 'daily';
+  return { quest, date: day(e.date, now), kind: quest === 'weekly' ? '' : ['strength', 'extra'].includes(e.kind) ? e.kind : 'cardio', image: String(e.image || ''), at: stamp(now) };
+}
 export function sets(date, list, now = new Date()) {
   return { table: 'phone-sets', rows: list.slice(0, 20).map((e) => ({ date: day(date, now), exercise: text(e.exercise), kg: text(e.kg), reps: text(e.reps), effort: text(e.effort), at: stamp(now) })) };
 }

@@ -2,6 +2,8 @@
  *   node scripts/sync.mjs allow you@example.com        who may sign in to the app
  *   node scripts/sync.mjs push <csv file or folder>... replace those tables in the app
  *   node scripts/sync.mjs pull <folder>                save what was submitted on the phone
+ *   node scripts/sync.mjs inbox <folder>               save the screenshots waiting for review
+ *   node scripts/sync.mjs inbox-done <id>...           delete reviewed screenshots from the app
  * The key is read from FITTER_KEY, or ~/.fitter/service-account.json. Keep it out of this project. */
 import { createSign } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -11,13 +13,15 @@ import { pathToFileURL } from 'node:url';
 import { parse, stringify } from './csv.mjs';
 
 // Tables this computer may replace. The phone-* tables belong to the app and are only ever read.
-export const PUSH = ['readings', 'waist', 'workouts', 'sessions', 'plan', 'coach', 'sleep', 'steps', 'food', 'videos', 'career', 'settings'];
+export const PUSH = ['readings', 'waist', 'workouts', 'sessions', 'plan', 'coach', 'sleep', 'steps', 'food', 'mealplan', 'videos', 'career', 'settings'];
 export const PULL = {
   'phone-workouts': ['date', 'kind', 'sport', 'minutes', 'distance_km', 'avg_hr', 'kcal'],
   'phone-sets': ['date', 'exercise', 'kg', 'reps', 'effort'],
   'phone-health': ['week_ending', 'avg_steps', 'avg_sleep_hours'],
   'phone-body': ['date', 'weight_kg', 'waist_cm']
 };
+
+const ID = /^[A-Za-z0-9_-]+$/;
 
 export const encode = (rows) => ({ arrayValue: { values: rows.map((r) => ({ mapValue: { fields: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { stringValue: String(v ?? '') }])) } })) } });
 export const decode = (doc) => (doc?.fields?.rows?.arrayValue?.values || []).map((v) => Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, x.stringValue ?? String(Object.values(x)[0])])));
@@ -37,7 +41,18 @@ export async function database(key, get = fetch) {
   const check = async (r, what) => { if (!r.ok) throw new Error(`${what} failed (${r.status}): ${(await r.json().catch(() => ({})))?.error?.message || ''}`); };
   return {
     async write(path, fields) { await check(await call(path, { method: 'PATCH', body: JSON.stringify({ fields }) }), `Writing ${path}`); },
-    async read(path) { const r = await call(path); if (r.status === 404) return null; await check(r, `Reading ${path}`); return r.json(); }
+    async read(path) { const r = await call(path); if (r.status === 404) return null; await check(r, `Reading ${path}`); return r.json(); },
+    async list(collection) {
+      const docs = [];
+      let page = '';
+      do {
+        const r = await call(`${collection}?pageSize=20${page && `&pageToken=${encodeURIComponent(page)}`}`);
+        await check(r, `Listing ${collection}`);
+        const body = await r.json(); docs.push(...(body.documents || [])); page = body.nextPageToken || '';
+      } while (page);
+      return docs;
+    },
+    async remove(path) { await check(await call(path, { method: 'DELETE' }), `Deleting ${path}`); }
   };
 }
 
@@ -70,7 +85,22 @@ export async function run([command, ...args], db, log = console.log) {
       await writeFile(join(args[0], `${name}.csv`), stringify(header, rows));
       log(`${name}: ${rows.length} rows saved`);
     }
-  } else throw new Error('Use: allow <email>... | push <file or folder>... | pull <folder>');
+  } else if (command === 'inbox' && args.length === 1) {
+    await mkdir(args[0], { recursive: true });
+    const items = [];
+    for (const doc of await db.list('inbox')) {
+      const id = doc.name.split('/').pop(), get = (k) => doc.fields?.[k]?.stringValue || '';
+      if (!ID.test(id)) continue;
+      await writeFile(join(args[0], `${id}.jpg`), Buffer.from(get('image'), 'base64'));
+      items.push({ id, file: `${id}.jpg`, quest: get('quest'), date: get('date'), kind: get('kind'), at: get('at') });
+    }
+    items.sort((a, b) => a.at.localeCompare(b.at));
+    await writeFile(join(args[0], 'inbox.json'), JSON.stringify(items, null, 2));
+    log(`${items.length} screenshot(s) waiting for review`);
+  } else if (command === 'inbox-done' && args.length && args.every((id) => ID.test(id))) {
+    for (const id of args) await db.remove(`inbox/${id}`);
+    log(`${args.length} screenshot(s) deleted from the app`);
+  } else throw new Error('Use: allow <email>... | push <file or folder>... | pull <folder> | inbox <folder> | inbox-done <id>...');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

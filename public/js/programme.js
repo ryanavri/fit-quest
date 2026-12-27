@@ -1,8 +1,8 @@
 /* The starter exercise programme, used until the database has its own "videos" table. */
 export const PROGRAMME = [
   {"workout": "A", "exercise": "Goblet squat", "sets": "3 x 8-12", "url": "https://www.youtube.com/watch?v=zsN2WvklwDk"},
-  {"workout": "A", "exercise": "Dumbbell bench press", "sets": "3 x 8-12", "url": "https://www.youtube.com/watch?v=J-gWN5hYwRU"},
-  {"workout": "A", "exercise": "One-arm row", "sets": "3 x 8-12 each side", "url": "https://www.youtube.com/watch?v=9kbvlaLSTpE"},
+  {"workout": "A", "exercise": "Dumbbell bench press", "sets": "4 x 8-12", "url": "https://www.youtube.com/watch?v=J-gWN5hYwRU"},
+  {"workout": "A", "exercise": "One-arm row", "sets": "4 x 8-12 each side", "url": "https://www.youtube.com/watch?v=9kbvlaLSTpE"},
   {"workout": "A", "exercise": "Curved-bar hip thrust", "sets": "3 x 10-15", "url": "https://www.youtube.com/watch?v=NDlzVV-UCHE"},
   {"workout": "A", "exercise": "Dumbbell reverse fly", "sets": "2 x 12-15", "url": "https://www.youtube.com/watch?v=d1QEddtoOq0"},
   {"workout": "A", "exercise": "Curved-bar curl", "sets": "2 x 10-15", "url": "https://www.youtube.com/watch?v=5NsFLGUf0Fo"},
@@ -12,8 +12,8 @@ export const PROGRAMME = [
   {"workout": "B", "exercise": "Incline dumbbell Y raise", "sets": "2 x 10-12, light", "url": "https://www.youtube.com/watch?v=tWAgcbrUlUw"},
   {"workout": "B", "exercise": "Lying triceps extension", "sets": "2 x 10-15", "url": "https://www.youtube.com/watch?v=F-S4K5inM9I"},
   {"workout": "C", "exercise": "Dumbbell reverse lunge", "sets": "3 x 8-12 each side", "url": "https://www.youtube.com/watch?v=MyqQRJ2lW7Q"},
-  {"workout": "C", "exercise": "Incline dumbbell press", "sets": "3 x 8-12", "url": "https://www.youtube.com/watch?v=JERYNkOBXM0"},
-  {"workout": "C", "exercise": "Curved-bar bent-over row", "sets": "3 x 8-12", "url": "https://www.youtube.com/watch?v=rQdudkp4ek4"},
+  {"workout": "C", "exercise": "Incline dumbbell press", "sets": "4 x 8-12", "url": "https://www.youtube.com/watch?v=JERYNkOBXM0"},
+  {"workout": "C", "exercise": "Curved-bar bent-over row", "sets": "4 x 8-12", "url": "https://www.youtube.com/watch?v=rQdudkp4ek4"},
   {"workout": "C", "exercise": "Dumbbell lateral raise", "sets": "2 x 12-15", "url": "https://www.youtube.com/watch?v=aHbwNLoae88"},
   {"workout": "C", "exercise": "Plank", "sets": "3 x 30-60 seconds", "url": "https://www.youtube.com/watch?v=6LqqeBtFn9M"},
   {"workout": "P", "exercise": "Posture routine", "sets": "5-7 minutes every morning", "url": "https://www.youtube.com/watch?v=s5I4X2MOyb8"},

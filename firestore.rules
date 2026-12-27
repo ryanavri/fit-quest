@@ -8,5 +8,7 @@ service cloud.firestore {
         && request.auth.token.email.lower() in get(/databases/$(database)/documents/config/access).data.emails;
     }
     match /tables/{name} { allow read, write: if allowed(); }
+    // Screenshots waiting for review. The app can add them; only the sync script removes them.
+    match /inbox/{id} { allow read, create: if allowed(); }
   }
 }

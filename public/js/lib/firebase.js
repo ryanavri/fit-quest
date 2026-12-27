@@ -20,6 +20,9 @@ export async function startFirebase(config) {
         cb(Object.fromEntries(snap.docs.map((d) => [d.id, d.data().rows || []])));
       }, fail);
     },
+    // How many screenshots still wait for review. A failure here only hides the count.
+    watchInbox(cb) { return fs.onSnapshot(fs.collection(db, 'inbox'), (snap) => cb(snap.size), () => cb(0)); },
+    upload(doc, fail) { fs.addDoc(fs.collection(db, 'inbox'), doc).catch(fail); },
     // Not awaited by callers: offline, Firestore confirms only after reaching the server.
     add({ table, rows }, fail) { fs.setDoc(fs.doc(db, 'tables', table), { rows: fs.arrayUnion(...rows) }, { merge: true }).catch(fail); }
   };

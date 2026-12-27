@@ -20,7 +20,9 @@ import { PROGRAMME } from './programme.js';
 
   let art = {};
   const icon = (d, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#FFC857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  const ICONS = { home: 'M2 6q10 3 20 0M5 11h14M7 7v14M17 7v14', quests: 'M4 4l13 13M20 4L7 17M4 17l3 3M20 17l-3 3', progress: 'M5 20v-6M12 20V9M19 20V4', attributes: 'M12 2l9 7-3 12H6L3 9zM12 7l4 4-2 6h-4l-2-6z', boss: 'M4 3l4 5h8l4-5v10q-2 8-8 8t-8-8zM8 13l3 1M16 13l-3 1M10 18h4',
+  const LESSONS = { good: 'M12 3l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z', fix: 'M12 3l10 18H2zM12 10v5M12 18v.5', food: 'M6 2v7a3 3 0 006 0V2M9 2v20M18 2q-4 3-3 11h3M18 2v20',
+    rest: 'M20 15A9 9 0 019 4a9 9 0 1011 11z', run: 'M5 22V3M5 4h13l-3 4 3 4H5' };
+  const ICONS = { meals: 'M6 2v7a3 3 0 006 0V2M9 2v20M18 2q-4 3-3 11h3M18 2v20', home: 'M2 6q10 3 20 0M5 11h14M7 7v14M17 7v14', quests: 'M4 4l13 13M20 4L7 17M4 17l3 3M20 17l-3 3', progress: 'M5 20v-6M12 20V9M19 20V4', sensei: 'M3 4h18v12H11l-6 5v-5H3zM8 9h8M8 12h5', boss: 'M4 3l4 5h8l4-5v10q-2 8-8 8t-8-8zM8 13l3 1M16 13l-3 1M10 18h4',
     shield: 'M12 2l8 3v6q0 7-8 11q-8-4-8-11V5zM8 12l3 3 5-6', glass: 'M6 2h12M6 22h12M7 2q0 7 5 10q5-3 5-10M7 22q0-7 5-10q5 3 5 10', bell: 'M9 8q-3-6 3-6t3 6M12 8a7 7 0 016 11l-2 3H8l-2-3a7 7 0 016-11' };
   const ART_NAMES = [[/close-grip/i, 'close-grip-push-up'], [/wide-grip push/i, 'wide-grip-push-up'], [/incline ez/i, 'incline-ez-bar-press'], [/flat ez/i, 'flat-ez-bar-press'], [/reverse fly/i, 'reverse-fly'], [/fly/i, 'dumbbell-fly'],
     [/bench press/i, 'dumbbell-bench-press'], [/incline dumbbell press/i, 'incline-dumbbell-press'], [/shoulder press/i, 'shoulder-press'], [/lateral/i, 'lateral-raise'], [/triceps/i, 'triceps-extension'], [/bent-over/i, 'bent-over-row'], [/row/i, 'one-arm-row'],
@@ -41,7 +43,56 @@ import { PROGRAMME } from './programme.js';
     $('radar').innerHTML = `<svg viewBox="0 0 360 260" role="img" aria-label="Attribute chart; the scores are listed below">${s}</svg>`;
     $('radar').querySelectorAll('text').forEach((t, i) => { t.textContent = rows[i].area; });
   }
-  let today_moves = '';
+  // Overall rank: the average of the attribute scores. Lowest score needed for each letter.
+  const RANKS = [['S', 90], ['A', 75], ['B', 60], ['C', 45], ['D', 30], ['E', 0]];
+  function rank(rows) {
+    const box = $('rank'); box.replaceChildren();
+    if (!rows.length) return el(box, 'p', 'No rank yet. It appears once your attributes are scored.', 'muted');
+    const score = Math.round(rows.reduce((s, r) => s + +r.score, 0) / rows.length);
+    const at = RANKS.findIndex(([, min]) => score >= min), next = RANKS[at - 1];
+    const weakest = rows.reduce((a, r) => (+r.score < +a.score ? r : a));
+    el(box, 'b', RANKS[at][0]).setAttribute('aria-hidden', 'true');
+    const text = el(box, 'div');
+    el(text, 'strong', `Overall rank ${RANKS[at][0]}, ${score} / 100`);
+    el(text, 'span', next ? `${next[1] - score} points to rank ${next[0]}. Weakest: ${weakest.area}, ${weakest.score}.` : 'The highest rank. Hold it.', 'muted');
+    meter(text, score, 'var(--gold)');
+  }
+  // Food: what was logged against the daily targets, today's menu from the meal plan, and the food guide.
+  const GOALS = [['Calories', 'calories', 1900, 'kcal'], ['Protein', 'protein_g', 115, 'g'], ['Fiber', 'fiber_g', 25, 'g']];
+  const numbers = (r) => `${r.calories} kcal · ${r.protein_g} g protein · ${r.fiber_g || 0} g fiber`;
+  const dish = (parent, r) => { const d = el(parent, 'div', null, 'dish'); el(d, 'strong', r.meal); el(d, 'p', r.food); el(d, 'span', numbers(r), 'muted'); };
+  const total = (rows) => Object.fromEntries(GOALS.map(([, col]) => [col, Math.round(rows.reduce((s, r) => s + (+r[col] || 0), 0))]));
+  function meals(now) {
+    const today = iso(now), food = table('food').filter((r) => r.date <= today);
+    const date = food.reduce((a, r) => (r.date > a ? r.date : a), '');
+    const day = food.filter((r) => r.date === date);
+    $('eathead').textContent = !date || date === today ? 'What you ate today' : `What you ate on ${date}`;
+    $('eaten').replaceChildren();
+    if (!day.length) el($('eaten'), 'p', 'No meals logged yet. Tell Claude what you ate.', 'muted');
+    else {
+      const sum = total(day);
+      GOALS.forEach(([name, col, goal, unit]) => {
+        row($('eaten'), name, `${sum[col]} / ${goal} ${unit}`);
+        meter($('eaten'), sum[col] / goal * 100, col === 'calories' ? (sum[col] > goal * 1.1 ? '#FF4D6D' : 'var(--cyan)') : sum[col] >= goal ? '#49F2B6' : 'var(--gold)');
+      });
+      day.forEach((r) => dish($('eaten'), r));
+    }
+    const plan = table('mealplan'), weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], name = weekday[now.getDay()];
+    const fill = (box, rows) => { rows.forEach((r) => dish(box, r)); el(box, 'p', `Day total: ${numbers(total(rows))}. Estimates.`, 'muted'); };
+    $('menu').replaceChildren(); $('menuweek').replaceChildren(); $('foods').replaceChildren();
+    $('menuhead').textContent = `Today's menu, ${name}`;
+    const mine = plan.filter((r) => r.day === name);
+    if (mine.length) fill($('menu'), mine); else el($('menu'), 'p', 'No meal plan yet.', 'muted');
+    for (let i = 1; i < 7; i++) {
+      const other = weekday[(now.getDay() + i) % 7], rows = plan.filter((r) => r.day === other);
+      if (!rows.length) continue;
+      const d = el($('menuweek'), 'details', null, 'lesson'); el(d, 'summary', `${other} menu`); fill(d, rows);
+    }
+    plan.filter((r) => r.day === 'Choose').forEach((r) => { const d = el($('foods'), 'div', null, 'dish'); el(d, 'strong', r.meal); el(d, 'p', r.food); });
+  }
+  let today_moves = '', goodWeek = false;
+  const NAMES = { A: 'Chest and back', B: 'Legs and shoulders', C: 'Upper chest and core', D: 'Back and legs' };
+  const named = (text) => text.replace(/Workout ([A-D])/g, (m, x) => NAMES[x]);
   const programme = (letter) => table('videos').filter((v) => v.workout === letter);
   const segments = (parent, total, filled, label) => { const s = el(parent, 'div', null, 'seg'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label); for (let i = 0; i < total; i++) el(s, 'i', null, i < filled ? 'on' : ''); };
   const morning = () => table('readings').filter((r) => r.fat_pct && r.time < '10:00');
@@ -173,14 +224,15 @@ import { PROGRAMME } from './programme.js';
     $('streak').textContent = `🔥 ${streak} ${streak === 1 ? 'day' : 'days'}`;
 
     const sets = {};
-    phone.forEach((r) => { sets[r.date] = (sets[r.date] || 0) + 1; });
+    const inProgramme = new Set(table('videos').map((v) => v.exercise));
+    phone.filter((r) => inProgramme.has(r.exercise)).forEach((r) => { sets[r.date] = (sets[r.date] || 0) + 1; });
     const strength = new Set([...sessions.filter((r) => r.sport === 'Strength'), ...Object.keys(sets).filter((d) => sets[d] >= 3).map((date) => ({ date })), ...extra.filter((r) => r.kind === 'strength')].filter(inWeek).map((r) => r.date)).size;
 
     const plan = table('plan'), p = plan.find((r) => r.date === today), videos = table('videos');
     const letter = p && (p.session.match(/Workout ([A-E])/) || [])[1];
     const moves = videos.filter((v) => v.workout === letter);
     const part = p && (p.session.match(/\(([^)]+)\)/) || [])[1];
-    $('title').textContent = !p ? 'No quest yet' : (part || (letter ? `Workout ${letter}` : p.session)).replace(/^./, (c) => c.toUpperCase());
+    $('title').textContent = !p ? 'No quest yet' : (part || (letter ? NAMES[letter] || `Workout ${letter}` : p.session)).replace(/^./, (c) => c.toUpperCase());
     $('who').textContent = settings().name;
     $('sub').textContent = p ? p.why : 'Your next plan arrives with the Monday review.';
     $('count').textContent = moves.length ? `${moves.length} exercises` : (p ? p.detail : '');
@@ -223,7 +275,7 @@ import { PROGRAMME } from './programme.js';
     const weighs = new Set([...table('readings').filter((r) => inWeek(r) && r.time < '10:00'), ...body.filter((r) => r.weight_kg)].map((r) => r.date)).size;
     const waists = new Set([...table('waist').filter(inWeek), ...body.filter((r) => r.waist_cm)].map((r) => r.date)).size;
     const weekGoals = [['Strength sessions', strength, 3, `${strength} / 3`], ['Cardio minutes', cardio, 150, `${cardio} / 150`], ['Morning weigh-ins', weighs, 3, `${weighs} / 3`], ['Waist measurement', waists, 1, `${waists} / 1`]];
-    weekGoals.push(['Average 6,000 steps', avgSteps, 6000, `${Math.round(avgSteps)} a day`], ['Average sleep 7 hours', avgSleep, 7, `${avgSleep} h`]);
+    weekGoals.push(['Average 8,000 steps', avgSteps, 8000, `${Math.round(avgSteps)} a day`], ['Average sleep 7 hours', avgSleep, 7, `${avgSleep} h`]);
     const hits = weekGoals.filter((g) => g[1] != null && g[1] >= g[2]).length;
     $('attacks').replaceChildren(); row($('attacks'), 'Weekly quests completed', `${hits} / ${weekGoals.length}`); segments($('attacks'), weekGoals.length, hits, `${hits} hits this week`);
     el($('attacks'), 'p', 'Attacks show your effort. Only weigh-ins take the boss\'s health.', 'muted');
@@ -247,17 +299,20 @@ import { PROGRAMME } from './programme.js';
     const short = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     $('recapdates').textContent = `${short(start)} to ${short(end)}`;
     [['Strength sessions', lastStrength, 3, `${lastStrength} / 3`], ['Cardio minutes', lastCardio, 150, `${lastCardio} / 150`], ['Morning weigh-ins', lastWeighs, 3, `${lastWeighs} / 3`], ['Waist measurement', lastWaists, 1, `${lastWaists} / 1`],
-      ['Average 6,000 steps', lastSteps, 6000, `${Math.round(lastSteps)} a day`], ['Average sleep 7 hours', lastSleep, 7, `${lastSleep} h`]].forEach((g) => goal('recap', ...g));
+      ['Average 8,000 steps', lastSteps, 8000, `${Math.round(lastSteps)} a day`], ['Average sleep 7 hours', lastSleep, 7, `${lastSleep} h`]].forEach((g) => goal('recap', ...g));
+    // The sensei is proud when at least 5 of those 6 weekly quests were met last week.
+    goodWeek = [[lastStrength, 3], [lastCardio, 150], [lastWeighs, 3], [lastWaists, 1], [lastSteps, 8000], [lastSleep, 7]].filter(([v, t]) => v != null && v >= t).length >= 5;
     const food = table('food').filter((r) => last(r.date)), foodDays = new Set(food.map((r) => r.date)).size;
     const perDay = (col) => (foodDays ? Math.round(food.reduce((s, r) => s + +r[col], 0) / foodDays) : null);
-    goal('recap', 'Daily protein, 100 g', perDay('protein_g'), 100, `${perDay('protein_g')} g a day`);
+    goal('recap', 'Daily protein, 115 g', perDay('protein_g'), 115, `${perDay('protein_g')} g a day`);
+    goal('recap', 'Daily fiber, 25 g', perDay('fiber_g'), 25, `${perDay('fiber_g')} g a day`);
     const kcal = perDay('calories');
     row($('recap'), 'Daily calories, about 1,900', kcal == null ? 'Not logged yet' : `${kcal} kcal a day`); meter($('recap'), kcal == null ? 0 : kcal / 1900 * 100, kcal > 2090 ? '#FF4D6D' : 'var(--cyan)');
     if (foodDays) el($('recap'), 'p', `Food average from ${foodDays} logged ${foodDays === 1 ? 'day' : 'days'}, estimated.`, 'muted');
     const strengthToday = [...sessions.filter((r) => r.sport === 'Strength'), ...extra.filter((r) => r.kind === 'strength')].some((r) => r.date === today) || (sets[today] || 0) >= 3;
     const cardioToday = [...sessions.filter((r) => r.sport !== 'Strength'), ...extra.filter((r) => r.kind === 'cardio')].some((r) => r.date === today);
     const todays = programme(today_moves), cardioDay = !todays.length && p && /run|walk|cardio|cycl|hik|swim|badminton/i.test(p.session);
-    const type = cardioDay ? 'cardio' : !todays.length ? 'rest' : today_moves === 'D' || /back|leg/i.test(p.session) ? 'back-legs' : /push|chest/i.test(p.session) ? 'push' : 'full-body';
+    const type = cardioDay ? 'cardio' : !todays.length ? 'rest' : today_moves === 'D' ? 'back-legs' : today_moves ? 'full-body' : /back|leg/i.test(p.session) ? 'back-legs' : /push|chest/i.test(p.session) ? 'push' : 'full-body';
     const finished = cardioDay ? cardioToday : todays.length > 0 && strengthToday;
     const pose = (finished && art['hero-victory']) || art['hero-' + type] || art.hero;
     if (pose) { $('heroimg').src = pose; $('heroimg').hidden = false; }
@@ -266,33 +321,41 @@ import { PROGRAMME } from './programme.js';
     for (let i = 0; i < 3; i++) el($('limit'), 'i', null, i < strength ? 'on' : '');
     boss();
     radar(table('career'));
+    rank(table('career'));
 
     $('plan').replaceChildren();
     plan.filter((r) => r.date >= today).forEach((r) => {
       const d = el($('plan'), 'div', null, r.date === today ? 'note today' : 'note');
       const day = new Date(r.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-      el(d, 'span', r.date === today ? `Today, ${day}` : day); el(d, 'strong', r.session); el(d, 'p', r.detail); el(d, 'em', r.why);
+      el(d, 'span', r.date === today ? `Today, ${day}` : day); el(d, 'strong', named(r.session)); el(d, 'p', r.detail); el(d, 'em', r.why);
     });
     if (!$('plan').children.length) el($('plan'), 'div', 'Your next plan arrives with the Monday review.', 'note');
     $('coach').replaceChildren();
     const notes = table('coach');
+    if (!notes.length) el($('coach'), 'div', "Your sensei's feedback arrives with the Monday review.", 'note');
     if (notes.length) {
       el($('coach'), 'h2', "Sensei's feedback");
-      const who = el($('coach'), 'div', null, 'sensei');
-      if (art.sensei) { const i = el(who, 'img'); i.src = art.sensei; i.alt = 'Your sensei'; } else el(who, 'span', 'S', 'seal').setAttribute('aria-hidden', 'true');
-      const first = el(who, 'div', null, 'say'); el(first, 'strong', notes[0].title); el(first, 'p', notes[0].text);
-      notes.slice(1).forEach((r) => { const d = el($('coach'), 'details', null, 'lesson'); el(d, 'summary', r.title); el(d, 'p', r.text); });
+      // A large picture whose pose can follow the week, if those pictures exist.
+      const warned = notes.some((r) => /^muscle warning/i.test(r.text));
+      const face = art[warned ? 'sensei-warning' : goodWeek ? 'sensei-proud' : 'sensei'] || art.sensei;
+      const sage = el($('coach'), 'div', null, 'sage');
+      if (art.background) sage.style.backgroundImage = `url(${art.background})`;
+      if (face) { const i = el(sage, 'img'); i.src = face; i.alt = 'Your sensei'; } else el(sage, 'span', 'S', 'seal').setAttribute('aria-hidden', 'true');
+      const first = el($('coach'), 'div', null, 'say'); el(first, 'strong', notes[0].title); el(first, 'p', notes[0].text);
+      notes.slice(1).forEach((r) => { const d = el($('coach'), 'details', null, `lesson ${r.kind}`), s = el(d, 'summary');
+        s.innerHTML = icon(LESSONS[r.kind] || ICONS.sensei, 24); s.append(r.title); el(d, 'p', r.text); });
     }
 
     const fat = table('readings').filter((r) => r.fat_pct && r.time < '10:00').pop() || table('readings').filter((r) => r.fat_pct).pop();
     $('body').replaceChildren();
     if (fat) { row($('body'), 'Latest body fat', `${fat.fat_pct}% (${fat.date})`); row($('body'), 'Weight', `${fat.weight_kg} kg`); const hp = bossHp(fat.fat_pct), c = settings(); row($('body'), 'Boss HP', `${hp}%`); meter($('body'), hp, '#FF4D6D'); el($('body'), 'p', `Full at ${c.start}% body fat, defeated at ${c.goal}%. Only your weigh-ins take its health.`, 'muted'); }
     progress();
+    meals(now);
     $('career').replaceChildren();
     table('career').forEach((r) => { row($('career'), r.area, `${r.score} / 100`); meter($('career'), +r.score, 'var(--gold)'); });
   }
 
-  [['home', 'Home'], ['quests', 'Quests'], ['progress', 'Progress'], ['attributes', 'Attributes'], ['boss', 'Boss']].forEach(([id, label], i) => {
+  [['home', 'Home'], ['quests', 'Quests'], ['sensei', 'Sensei'], ['meals', 'Meals'], ['progress', 'Progress'], ['boss', 'Boss']].forEach(([id, label], i) => {
     const b = el($('nav'), 'button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === 0); b.dataset.tab = id;
     b.innerHTML = icon(ICONS[id], 26) + label;
   });
@@ -305,128 +368,164 @@ import { PROGRAMME } from './programme.js';
   $('start').onclick = () => $('moves').scrollIntoView({ behavior: 'smooth' });
   const failed = (e) => { $('title').textContent = 'Could not load'; $('sub').textContent = e.message; say(e.message); weekSay(e.message); };
   const say = (text) => { $('scanmsg').textContent = text; };
-  // Shrinks a screenshot and asks Gemini to read it. Nothing is saved by this step.
-  async function read(file) {
-    let c;
-    try {
-      const pic = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(pic.width, pic.height));
-      c = document.createElement('canvas'); c.width = pic.width * k; c.height = pic.height * k;
-      c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
-    } catch (e) { throw new Error('That file could not be opened as a picture.'); }
-    return services.scan(c.toDataURL('image/jpeg', 0.85).split(',')[1], 'image/jpeg');
+  // Makes a screenshot small enough for one database document. The width is kept so long screenshots stay readable.
+  async function shrink(file) {
+    let pic;
+    try { pic = await createImageBitmap(file); } catch (e) { throw new Error('That file could not be opened as a picture.'); }
+    let k = Math.min(1, 1080 / pic.width, Math.sqrt(12e6 / (pic.width * pic.height)));
+    for (;;) {
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(pic.width * k)); c.height = Math.max(1, Math.round(pic.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(pic, 0, 0, c.width, c.height);
+      for (const quality of [0.85, 0.7, 0.55]) {
+        const image = c.toDataURL('image/jpeg', quality).split(',')[1];
+        if (image.length <= 900000) return image;
+      }
+      k *= 0.8;
+    }
   }
   const send = (name, ...args) => services[name](...args);
   const field = (parent, name, label, value, type) => { const l = el(parent, 'label', label, 'muted'); const i = el(l, 'input'); i.name = name; i.type = type || 'text'; i.value = value ?? ''; return i; };
 
-  // Daily quest: a workout. Cardio is logged as read; strength also needs the sets.
+  // Daily quest: a workout, with its screenshot if there is one (reviewed later). Exercises outside the programme can be added.
   let workout = null;
-  $('shot').addEventListener('change', async () => {
-    const file = $('shot').files[0];
-    if (!file) return;
-    $('found').replaceChildren(); workout = null; say('Reading...');
-    try {
-      const r = await read(file);
-      if (r.kind === 'health') return say('That is a weekly screenshot. Choose Weekly quest and upload it there.');
-      showWorkout(r);
-    } catch (e) { say('Could not read it: ' + e.message); }
-  });
+  $('shot').addEventListener('change', () => { if (workout) workout.sent = false; else showWorkout(); });
   // The last weight recorded for a move, to pre-fill the set.
   const lastKg = (name) => { const r = [...table('workouts').map((x) => ({ date: x.date, exercise: x.exercise, kg: x.weight_kg })), ...table('phone-sets')]
     .filter((x) => x.exercise === name && parseFloat(x.kg)).sort((a, b) => a.date.localeCompare(b.date)).pop(); return r ? parseFloat(r.kg) : ''; };
-  // "3 x 8-12" becomes "8, 8, 8".
-  const presetReps = (sets) => { const m = String(sets).match(/(\d+)\D+?(\d+)/); return m ? Array(Math.min(+m[1], 6)).fill(m[2]).join(', ') : ''; };
-  function showWorkout(r) {
+  // "3 x 8-12" starts at 3 sets of 8.
+  const preset = (text) => { const m = String(text).match(/(\d+)\D+?(\d+)/); return m ? [Math.min(+m[1], 6), +m[2]] : [3, 12]; };
+  // A number with - and + buttons; it can also be typed.
+  function stepper(parent, label, value, step) {
+    const box = el(parent, 'div', null, 'step'); el(box, 'span', label, 'muted');
+    const line = el(box, 'span'), input = document.createElement('input');
+    const nudge = (sign, by) => { const b = el(line, 'button', sign, 'plain'); b.type = 'button'; b.setAttribute('aria-label', `${by > 0 ? 'More' : 'Fewer'} ${label.toLowerCase()}`);
+      b.onclick = () => { input.value = Math.max(1, (parseInt(input.value, 10) || 0) + by); }; };
+    nudge('\u2212', -step); line.append(input); nudge('+', step);
+    input.value = value; input.inputMode = 'numeric'; input.setAttribute('aria-label', label);
+  }
+  function counts(d, sets, step = 1) {
+    const line = el(d, 'div', null, 'counts');
+    stepper(line, 'Sets', sets[0], 1); stepper(line, step > 1 ? 'Seconds' : 'Reps', sets[1], step);
+  }
+  // Names typed before, to suggest again.
+  const ownNames = () => { const known = new Set(table('videos').map((v) => v.exercise));
+    return [...new Set([...table('workouts'), ...table('phone-sets')].map((r) => r.exercise).filter((x) => x && !known.has(x)))].sort(); };
+  function ownExercise(list) {
+    const d = el(list, 'div', null, 'ex own');
+    const name = field(d, '', 'Exercise', ''); name.setAttribute('list', 'ownnames'); name.placeholder = 'e.g. Hand grip';
+    const line = el(d, 'div');
+    const kg = field(line, '', 'kg', ''); kg.inputMode = 'decimal';
+    counts(d, [3, 12]);
+    name.onchange = () => { if (!kg.value) kg.value = lastKg(name.value.trim()); };
+    const remove = el(d, 'button', 'Remove', 'plain'); remove.type = 'button'; remove.onclick = () => d.remove();
+  }
+  function showWorkout() {
     const box = $('found'); box.replaceChildren();
-    workout = { ...r, kind: r.kind === 'strength' ? 'strength' : 'cardio', date: r.date || iso(new Date()), sport: r.sport || (r.kind === 'strength' ? 'Strength' : 'Cardio') };
-    el(box, 'strong', `${workout.sport}, ${workout.date}`);
-    [['minutes', 'Minutes'], ['distance_km', 'Distance (km)'], ['avg_hr', 'Average heart rate'], ['kcal', 'Calories']].forEach(([k, label]) => { if (workout[k] != null) row(box, label, String(workout[k])); });
-    if (workout.kind === 'strength') {
-      el(box, 'p', 'Your sets are filled in from the programme. Change reps and kg, and untick anything you skipped.');
-      const pick = el(box, 'select'); pick.setAttribute('aria-label', 'Workout');
+    workout = {};
+    const kind = el(box, 'select'); kind.name = 'kind'; kind.setAttribute('aria-label', 'Type of workout');
+    [['strength', 'Strength'], ['cardio', 'Cardio'], ['extra', 'Other exercises (grip, abs, ...)']].forEach(([v, l]) => { el(kind, 'option', l).value = v; });
+    kind.value = programme(today_moves).length ? 'strength' : 'cardio';
+    const date = field(box, 'date', 'Date of the workout', iso(new Date()), 'date'); date.max = iso(new Date()); date.required = true;
+    const more = el(box, 'div'), own = el(box, 'div');
+    const names = el(box, 'datalist'); names.id = 'ownnames'; ownNames().forEach((n) => { el(names, 'option').value = n; });
+    const add = el(box, 'button', 'Add another exercise', 'plain'); add.type = 'button'; add.onclick = () => ownExercise(own);
+    const draw = () => {
+      more.replaceChildren();
+      add.hidden = kind.value === 'cardio';
+      if (kind.value === 'cardio') { own.replaceChildren(); field(more, 'minutes', 'Minutes (optional, counts right away)').inputMode = 'numeric'; return; }
+      if (kind.value === 'extra') { if (!own.children.length) ownExercise(own); return; }
+      el(more, 'p', 'Your sets are filled in from the programme. Use \u2212 and + to change them, add your kg, and untick anything you skipped.');
+      const pick = el(more, 'select'); pick.setAttribute('aria-label', 'Workout');
       const letters = [...new Set(table('videos').map((v) => v.workout))].filter((x) => x !== 'P');
-      letters.forEach((x) => { const o = el(pick, 'option', 'Workout ' + x); o.value = x; });
+      letters.forEach((x) => { const o = el(pick, 'option', NAMES[x] || 'Workout ' + x); o.value = x; });
       pick.value = letters.includes(today_moves) ? today_moves : letters[0];
-      const list = el(box, 'div');
+      const list = el(more, 'div');
       const fill = () => { list.replaceChildren(); programme(pick.value).forEach((v) => {
         const d = el(list, 'div', null, 'ex'); d.dataset.name = v.exercise;
         const head = el(d, 'label', null, 'did'); const tick = el(head, 'input'); tick.type = 'checkbox'; tick.checked = true; el(head, 'strong', `${v.exercise}, ${v.sets}`);
         const line = el(d, 'div');
-        field(line, '', 'kg', lastKg(v.exercise)).inputMode = 'decimal'; field(line, '', 'reps per set', presetReps(v.sets)); }); };
+        field(line, '', 'kg', lastKg(v.exercise)).inputMode = 'decimal'; counts(d, preset(v.sets), /seconds/.test(v.sets) ? 5 : 1); }); };
       pick.onchange = fill; fill();
-    }
-    el(box, 'button', workout.kind === 'strength' ? 'Submit daily quest' : 'Log this workout');
-    say('');
+    };
+    kind.onchange = draw; draw();
+    el(box, 'button', 'Submit daily quest', 'go');
   }
+  // One row of the form as a set record; programme rows can be unticked, own rows have a typed name.
+  const setOf = (d) => {
+    const inputs = [...d.querySelectorAll('input')], [first, kg, sets, reps] = inputs, own = d.classList.contains('own');
+    if (!own && !first.checked) return null;
+    const exercise = own ? first.value.trim() : d.dataset.name;
+    const count = Math.min(parseInt(sets.value, 10) || 0, 10), each = parseInt(reps.value, 10) || 0;
+    return exercise && count > 0 && each > 0 ? { exercise, kg: kg.value, reps: Array(count).fill(each).join(', '), effort: '' } : null;
+  };
   $('scanform').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!workout) return;
-    const button = e.target.querySelector('button'); button.disabled = true; say('Saving...');
-    const sets = [...e.target.querySelectorAll('.ex')].filter((d) => d.querySelector('[type=checkbox]').checked)
-      .map((d) => { const [, w, n] = d.querySelectorAll('input'); return { exercise: d.dataset.name, kg: w.value, reps: n.value.trim(), effort: '' }; }).filter((s) => s.reps);
+    const f = e.target.elements, button = e.target.querySelector('#found .go');
+    const kind = f.kind.value, date = f.date.value, file = $('shot').files[0], minutes = f.minutes?.value;
+    const rows = [...e.target.querySelectorAll('.ex')], sets = rows.map(setOf).filter(Boolean);
+    if (rows.some((d) => d.classList.contains('own') && !setOf(d))) return say('Give each added exercise a name and reps, or remove it.');
+    if (kind === 'cardio' && !file && !minutes) return say('Add the screenshot or type the minutes.');
+    if (kind !== 'cardio' && !sets.length) return say('Nothing to submit yet. Add at least one exercise.');
+    button.disabled = true; say('Sending...');
     try {
-      if (!workout.saved) { await send('addWorkout', workout); workout.saved = true; }
-      if (sets.length) await send('addSets', workout.date, sets);
-      $('found').replaceChildren(); $('shot').value = ''; workout = null; say('Daily quest submitted.');
+      // Each step is remembered, so a retry after a failure does not save anything twice.
+      if (file && !workout.sent) { await send('addUpload', { quest: 'daily', date, kind, image: await shrink(file) }); workout.sent = true; }
+      if (kind !== 'extra' && !workout.saved) { await send('addWorkout', { date, kind, sport: kind === 'strength' ? 'Strength' : 'Cardio', minutes }); workout.saved = true; }
+      if (sets.length) await send('addSets', date, sets);
+      $('shot').value = ''; showWorkout(); say(file ? 'Daily quest submitted. The screenshot is waiting for review.' : 'Daily quest submitted.');
+      guildCheers('daily', 'Quest complete. Well fought!');
     } catch (err) { button.disabled = false; say('Not saved: ' + err.message); }
   });
 
-  // Weekly quest: sleep, steps and weight from screenshots, waist typed in.
+  // Weekly quest: screenshots of sleep, steps and weight, reviewed later, and the waist typed in.
   const weekSay = (text) => { $('weekmsg').textContent = text; };
-  const WEEK = [['avg_steps', 'Average steps a day'], ['avg_sleep_hours', 'Average sleep hours'], ['weight_kg', 'Weight (kg)']];
-  let week = {};
-  function weekForm() {
-    $('weekfields').replaceChildren();
-    WEEK.forEach(([k, label]) => row($('weekfields'), label, week[k] == null ? 'Not read yet' : String(week[k])));
-    const i = field($('weekfields'), 'waist_cm', 'Waist (cm), measured this week'); i.inputMode = 'decimal';
-  }
-  weekForm();
-  $('weekshots').addEventListener('change', async () => {
-    const files = [...$('weekshots').files].slice(0, 6), button = $('weekform').querySelector('button');
-    button.disabled = true;
-    const waist = $('weekform').elements.waist_cm.value;
-    let failed = 0;
-    for (let i = 0; i < files.length; i++) {
-      weekSay(`Reading ${i + 1} of ${files.length}...`);
-      try {
-        const r = await read(files[i]);
-        WEEK.forEach(([k]) => { if (r[k] != null) week[k] = r[k]; });
-        if (r.date) week.date = r.date;
-      } catch (e) { failed++; }
-    }
-    weekForm(); $('weekform').elements.waist_cm.value = waist;
-    button.disabled = false;
-    weekSay(failed ? `${failed} screenshot${failed > 1 ? 's' : ''} could not be read. Upload again.` : 'Check the numbers, add your waist, then submit. If one is wrong, upload that screenshot again.');
-  });
+  const waistField = () => { $('weekfields').replaceChildren(); field($('weekfields'), 'waist_cm', 'Waist (cm), measured this week').inputMode = 'decimal'; };
+  waistField();
+  let sent = new Set();
+  $('weekshots').addEventListener('change', () => { sent = new Set(); weekSay(''); });
   $('weekform').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const v = { date: iso(new Date()), ...week, waist_cm: e.target.elements.waist_cm.value };
-    const health = v.avg_steps || v.avg_sleep_hours, body = v.weight_kg || v.waist_cm;
-    if (!health && !body) return weekSay('Nothing to submit yet. Add your screenshots or type your waist.');
-    const button = e.target.querySelector('button'); button.disabled = true; weekSay('Saving...');
+    const files = [...$('weekshots').files].slice(0, 6), waist = e.target.elements.waist_cm.value, date = iso(new Date());
+    if (!files.length && !waist) return weekSay('Nothing to submit yet. Add your screenshots or type your waist.');
+    const button = e.target.querySelector('button'); button.disabled = true; weekSay('Sending...');
     try {
-      if (health) await send('addHealth', v);
-      if (body) await send('addBody', v);
-      $('weekshots').value = ''; week = {}; weekForm(); weekSay('Weekly quest submitted.');
+      for (const file of files) if (!sent.has(file)) { await send('addUpload', { quest: 'weekly', date, image: await shrink(file) }); sent.add(file); }
+      if (waist) await send('addBody', { date, waist_cm: waist });
+      $('weekshots').value = ''; sent = new Set(); waistField();
+      weekSay(files.length ? 'Weekly quest submitted. The screenshots are waiting for review.' : 'Waist saved.');
+      guildCheers('weekly', 'Your weekly report is in. You have earned this!');
     } catch (err) { weekSay('Not saved: ' + err.message); }
     button.disabled = false;
   });
+  // The guild manager's picture: at the desk, or reacting to a submitted quest.
+  function guildPose(pose) {
+    const src = art['guild-' + pose] || art['guild-manager'];
+    if (!src) return;
+    const i = document.createElement('img'); i.src = src; i.alt = 'Guild manager'; i.id = 'guildface'; $('guildface').replaceWith(i);
+  }
+  function guildCheers(pose, text) { guildPose(pose); $('guildsays').textContent = text; $('guildscene').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  const showPending = (n) => { $('pending').textContent = n ? `${n} screenshot${n > 1 ? 's' : ''} waiting for review.` : ''; };
   function showQuest(q) {
+    guildPose('manager');
     $('guildsays').textContent = q === 'daily' ? 'A daily quest. Show me the workout you finished.' : 'The weekly report. Bring your sleep, steps, weight and waist.';
     document.querySelectorAll('.switch button').forEach((b) => b.setAttribute('aria-selected', b.dataset.q === q));
     document.querySelectorAll('[data-panel]').forEach((d) => { d.hidden = d.dataset.panel !== q; });
+    if (q === 'daily' && !workout) showWorkout();
   }
   document.querySelectorAll('.switch button').forEach((b) => { b.onclick = () => showQuest(b.dataset.q); });
   art = ART;
   if (art.background) $('scene').style.backgroundImage = $('arena').style.backgroundImage = `url(${art.background})`;
-  if (art['guild-manager']) { const i = document.createElement('img'); i.src = art['guild-manager']; i.alt = ''; $('guildface').replaceWith(i); i.id = 'guildface'; }
+  if (art.background) $('guildscene').style.backgroundImage = `url(${art.background})`;
+  guildPose('manager');
 
-  $('gear').onclick = () => { const s = services.settings.load(), f = $('settingsform').elements; f.key.value = s.key; f.model.value = s.model; $('signout').hidden = services.demo; $('settings').showModal(); };
-  $('settingsform').addEventListener('submit', (e) => { if (e.submitter?.value === 'save') services.settings.save({ key: e.target.elements.key.value, model: e.target.elements.model.value }); });
+  $('gear').onclick = () => { $('signout').hidden = services.demo; $('settings').showModal(); };
 
   // Nothing is read until someone allowed is signed in.
   function gate(message, denied) { $('gate').hidden = false; $('gatemsg').textContent = message; $('signin').hidden = !!denied; $('switchaccount').hidden = !denied; }
   function open() {
     $('gate').hidden = true;
+    services.watchInbox(showPending);
     services.watch((d) => { data = d; render(); }, (e) => { if (/not allowed/.test(e.message)) gate(e.message, true); else failed(e); });
   }
   $('signin').onclick = async () => {

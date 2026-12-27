@@ -17,7 +17,7 @@ export async function uiCheck() {
     q('#' + id).files = dt.files; q('#' + id).dispatchEvent(new Event('change')); await wait(900);
   };
   const look = async (when) => {
-    for (const t of ['home', 'quests', 'progress', 'attributes', 'boss']) {
+    for (const t of ['home', 'quests', 'sensei', 'meals', 'progress', 'boss']) {
       await tab(t);
       const view = q(`[data-view=${t}]`), text = view.innerText;
       expect(!/\b(NaN|undefined|null|Infinity)\b/.test(text), `${when} ${t}: bad value in "${(text.match(/.{0,30}\b(NaN|undefined|null|Infinity)\b.{0,20}/) || [''])[0]}"`);
@@ -35,47 +35,62 @@ export async function uiCheck() {
   for (let i = 0; i < 60 && !q('#next').disabled; i++) q('#next').click();
   await tab('home');
 
+  const sent = () => window.demoInbox().length;
+  const submit = async (selector) => { q(selector)?.click(); await wait(1500); };
+  const pickKind = (v) => { const s = q('#found [name=kind]'); s.value = v; s.dispatchEvent(new Event('change')); };
+
   // Daily quest, cardio
   q('[data-q=daily]').click();
-  let before = lines('phone-workouts.csv');
-  window.demo.scan = { kind: 'cardio', sport: 'Treadmill', minutes: 32, distance_km: 4.9, avg_hr: 134, kcal: 160 };
+  let before = lines('phone-workouts.csv'), waiting = sent();
   await give('shot');
-  expect(!q('#found input'), 'cardio should need no typing');
-  q('#found button')?.click(); await wait(900);
+  pickKind('cardio');
+  q('#found [name=minutes]').value = '32';
+  await submit('#found .go');
   expect(lines('phone-workouts.csv') === before + 1, 'cardio workout was not saved');
-  expect(q('#scanmsg').textContent === 'Daily quest submitted.', 'cardio: ' + q('#scanmsg').textContent);
+  expect(sent() === waiting + 1, 'cardio screenshot was not sent');
+  expect(/waiting for review/.test(q('#scanmsg').textContent), 'cardio: ' + q('#scanmsg').textContent);
 
   // Daily quest, strength
   before = lines('phone-sets.csv');
-  window.demo.scan = { kind: 'strength', sport: 'Strength', minutes: 45, avg_hr: 120, kcal: 260 };
   await give('shot');
+  pickKind('strength');
   const moves = all('.ex').length;
   expect(moves > 0, 'no preset sets offered');
-  expect(all('.ex').every((d) => d.querySelectorAll('input')[2].value), 'a preset has no reps');
+  expect(all('.ex').every((d) => [...d.querySelectorAll('.step input')].every((i) => +i.value > 0)), 'a preset has no sets or reps');
   all('.ex [type=checkbox]')[0]?.click();
-  q('#found button')?.click(); await wait(1200);
+  await submit('#found .go');
   expect(lines('phone-sets.csv') === before + moves - 1, `sets saved: ${lines('phone-sets.csv') - before}, expected ${moves - 1}`);
 
-  window.demo.scan = { kind: 'health', avg_steps: 5000 };
-  await give('shot');
-  expect(/weekly/i.test(q('#scanmsg').textContent) && !q('#found button'), 'weekly screenshot accepted as a workout');
+  // Other exercises, with no screenshot: sets are saved, no workout or upload is added
+  before = lines('phone-sets.csv'); waiting = sent();
+  const workoutsBefore = lines('phone-workouts.csv');
+  pickKind('extra');
+  expect(all('.ex.own').length === 1, 'no empty exercise row offered');
+  await submit('#found .go');
+  expect(lines('phone-sets.csv') === before && /name and reps/.test(q('#scanmsg').textContent), 'an empty exercise was accepted');
+  q('#found button.plain[type=button]:not(.ex button)')?.click();
+  all('.ex.own').forEach((d, i) => { const [name, , , reps] = d.querySelectorAll('input'); name.value = `Hand grip ${i + 1}`; reps.value = '20'; });
+  const added = all('.ex.own').length;
+  await submit('#found .go');
+  expect(added === 2 && lines('phone-sets.csv') === before + 2, `own exercises saved: ${lines('phone-sets.csv') - before} of ${added}`);
+  expect(sent() === waiting && lines('phone-workouts.csv') === workoutsBefore, 'other exercises added a workout or an upload');
 
   // Weekly quest
   q('[data-q=weekly]').click();
-  q('#weekform button').click(); await wait();
+  await submit('#weekform button');
   expect(/Nothing to submit/.test(q('#weekmsg').textContent), 'empty weekly report was accepted');
-  const health = lines('phone-health.csv'), body = lines('phone-body.csv');
-  window.demo.scan = { kind: 'health', avg_steps: 6120, avg_sleep_hours: 7.1, weight_kg: 62.7 };
+  const body = lines('phone-body.csv'); waiting = sent();
   await give('weekshots', 3);
-  expect(all('#weekfields input').length === 1, 'only the waist should be typed');
-  q('[name=waist_cm]').value = '80'; q('#weekform button').click(); await wait(1200);
-  expect(lines('phone-health.csv') === health + 1 && lines('phone-body.csv') === body + 1, 'weekly report was not saved');
+  q('[name=waist_cm]').value = '80'; await submit('#weekform button');
+  expect(sent() === waiting + 3, 'weekly screenshots were not sent');
+  expect(lines('phone-body.csv') === body + 1, 'waist was not saved');
+  expect(q('#pending').textContent === `${sent()} screenshots waiting for review.`, 'count: ' + q('#pending').textContent);
 
-  // A failed reading must be explained, not crash
-  window.demo.status = 429;
-  q('[data-q=daily]').click(); await give('shot');
-  expect(/429/.test(q('#scanmsg').textContent), 'failed scan not explained');
-  delete window.demo.status;
+  // A failed upload must be explained, not crash
+  window.demo.failUpload = true;
+  q('[data-q=daily]').click(); await give('shot'); await submit('#found .go');
+  expect(/Not saved/.test(q('#scanmsg').textContent), 'failed upload not explained');
+  delete window.demo.failUpload;
 
   await look('after submitting');
   expect(!errors.length, 'script errors: ' + errors.join(' | '));

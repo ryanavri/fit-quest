@@ -5,7 +5,6 @@ import { readFile, readdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as records from '../public/js/lib/records.js';
-import { scan } from '../public/js/lib/gemini.js';
 import { ART } from '../public/js/art.js';
 import { PROGRAMME } from '../public/js/programme.js';
 import { parse, stringify } from '../scripts/csv.mjs';
@@ -14,7 +13,6 @@ import { assertion, database, decode, encode, run } from '../scripts/sync.mjs';
 const root = new URL('../', import.meta.url);
 const now = new Date(2026, 11, 26, 8, 0);
 const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
-const gemini = (text) => reply({ candidates: [{ content: { parts: [{ text }] } }] });
 
 test('bad values are dropped and dates fall back to today', () => {
   const [w] = records.workout({ date: 'yesterday', kind: 'x', sport: 'Run', minutes: 9999, avg_hr: 130 }, now).rows;
@@ -28,20 +26,24 @@ test('identical sets are both kept', () => {
   assert.notEqual(rows[0].at, rows[1].at);
 });
 
-test('a scan needs a key, sends it in a header and returns one object', async () => {
-  await assert.rejects(scan({ key: '' }), /Settings/);
-  let seen;
-  const out = await scan({ key: 'k', model: 'm', data: 'x', type: 'image/jpeg', today: '2026-12-26', fetch: async (url, o) => { seen = { url, o }; return gemini('[{"kind":"cardio"}]'); } });
-  assert.equal(out.kind, 'cardio');
-  assert.equal(seen.o.headers['x-goog-api-key'], 'k');
-  assert.ok(!seen.url.includes('key='));
+test('an upload keeps only what is expected', () => {
+  const u = records.upload({ quest: 'weekly', kind: 'strength', date: 'x', image: 'abc', extra: 1 }, now);
+  assert.deepEqual(Object.keys(u), ['quest', 'date', 'kind', 'image', 'at']);
+  assert.deepEqual([u.quest, u.date, u.kind], ['weekly', '2026-12-26', '']);
 });
 
-test('scan failures are explained', async () => {
-  const ask = (fetch) => scan({ key: 'k', model: 'm', fetch });
-  await assert.rejects(ask(async () => reply({}, 429)), /429/);
-  await assert.rejects(ask(async () => gemini('not json')), /no readable answer/);
-  await assert.rejects(ask(async () => { throw new Error('offline'); }), /connection/);
+test('screenshots are saved for review, then deleted by id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fitter-')), gone = [];
+  const text = (v) => ({ stringValue: v });
+  const doc = (id, at) => ({ name: `x/inbox/${id}`, fields: { quest: text('daily'), date: text('2026-12-26'), kind: text('cardio'), at: text(at), image: text(Buffer.from('jpeg').toString('base64')) } });
+  const db = { list: async () => [doc('b2', '2'), doc('a1', '1'), doc('..', '3')], remove: async (p) => { gone.push(p); } };
+  await run(['inbox', dir], db, () => {});
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'inbox.json'), 'utf8')).map((i) => i.id), ['a1', 'b2']);
+  assert.equal(await readFile(join(dir, 'a1.jpg'), 'utf8'), 'jpeg');
+  await run(['inbox-done', 'a1'], db, () => {});
+  assert.deepEqual(gone, ['inbox/a1']);
+  await assert.rejects(run(['inbox-done', '../tables/plan'], db, () => {}), /Use:/);
+  await rm(dir, { recursive: true });
 });
 
 test('CSV survives a round trip and cannot carry formulas', () => {

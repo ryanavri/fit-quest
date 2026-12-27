@@ -6,8 +6,7 @@ export const CONFIG = {
     authDomain: 'fit-goal-6c45a.firebaseapp.com',
     projectId: 'fit-goal-6c45a',
     appId: '1:767034629924:web:03e6ed0dde5c3160359db1'
-  },
-  defaultGeminiModel: 'gemini-flash-latest'
+  }
 };
 
 export const isConfigured = (c) => !!(c.firebase.apiKey && c.firebase.projectId);

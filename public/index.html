@@ -24,23 +24,32 @@
       <div class="hud"><div class="row"><span>Power</span><span id="powertext"></span></div><div class="seg" id="limit" role="img"></div><div id="gauges"></div></div></div>
     <h2 id="objhead">Quest objectives</h2><div id="moves"></div>
     <h2 id="submit">Submit your quests</h2>
-    <div class="sensei"><span id="guildface" class="seal">G</span><div class="say"><strong>Guild manager</strong><p id="guildsays">Welcome back. Which quest are you reporting?</p></div></div>
+    <div class="sage guild" id="guildscene"><span id="guildface" class="seal">G</span></div><div class="say guildsay"><strong>Guild manager</strong><p id="guildsays">Welcome back. Which quest are you reporting?</p></div></div>
     <div class="switch" role="tablist"><button type="button" role="tab" data-q="daily" aria-selected="false">Daily quest</button><button type="button" role="tab" data-q="weekly" aria-selected="false">Weekly quest</button></div>
     <div data-panel="daily" hidden>
       <form class="box" id="scanform"><h2>Today's workout</h2>
-        <p class="muted">Upload the Mi Fitness workout screenshot. It goes to Google Gemini (free tier), so crop out your name.</p>
+        <p class="muted">Add the Mi Fitness screenshot if you have one. It waits in your own database until it is reviewed, then it is deleted.</p>
         <input type="file" id="shot" accept="image/*" aria-label="Workout screenshot"><div id="found"></div><p id="scanmsg" aria-live="polite"></p></form></div>
     <div data-panel="weekly" hidden>
       <form class="box" id="weekform"><h2>This week's report</h2>
-        <p class="muted">Upload your sleep, steps and weight screenshots, then type your waist. Screenshots go to Google Gemini (free tier), so crop out your name.</p>
+        <p class="muted">Upload your sleep, steps and weight screenshots, then type your waist. Screenshots wait in your own database until they are reviewed, then they are deleted.</p>
         <input type="file" id="weekshots" accept="image/*" multiple aria-label="Sleep, steps and weight screenshots"><div id="weekfields"></div>
         <button type="submit">Submit weekly quest</button><p id="weekmsg" aria-live="polite"></p></form></div>
+    <p class="muted" id="pending" aria-live="polite"></p>
   </section>
   <section data-view="quests" hidden>
     <div class="board"><h2>Quest board</h2><div id="plan"></div></div>
     <div class="box"><h2>Last week's recap</h2><p class="muted" id="recapdates"></p><div id="recap"></div></div>
+    </section>
+  <section data-view="sensei" hidden>
     <div id="coach"></div></section>
+  <section data-view="meals" hidden>
+    <div class="box"><h2 id="eathead">What you ate</h2><div id="eaten"></div></div>
+    <div class="box"><h2 id="menuhead">Today's menu</h2><div id="menu"></div></div>
+    <div id="menuweek"></div>
+    <div class="box"><h2>What to eat</h2><div id="foods"></div></div></section>
   <section data-view="progress" hidden>
+    <div class="box"><h2>Attributes</h2><div id="rank"></div><div id="radar"></div><div id="career"></div></div>
     <div class="box"><div class="monthbar"><button type="button" id="prev" aria-label="Previous month">‹</button><h2 id="monthname"></h2><button type="button" id="next" aria-label="Next month">›</button></div>
       <div class="cal" id="cal"></div><p class="legend"><span><i class="s"></i>S strength</span><span><i class="c"></i>C cardio</span></p><p id="daytext" class="muted" aria-live="polite">Tap a day to see the workout.</p></div>
     <div class="tiles" id="tiles"></div>
@@ -49,8 +58,6 @@
     <div class="box"><h2>Body fat, morning readings</h2><div id="fatchart"></div></div>
     <div class="box"><h2>Daily steps</h2><div id="stepchart"></div></div>
     <div class="box"><h2>Sleep hours</h2><div id="sleepchart"></div></div></section>
-  <section data-view="attributes" hidden>
-    <div class="box"><h2>Attributes</h2><div id="radar"></div><div id="career"></div></div></section>
   <section data-view="boss" hidden>
     <div class="arena" id="arena"><div id="foe"></div></div>
     <div class="box"><h2>The Crescent Oni</h2><p class="muted" id="stage"></p><div id="body"></div></div>
@@ -61,10 +68,7 @@
 <nav role="tablist" id="nav"></nav>
 <div id="gate" hidden><h1>Fit Quest</h1><p id="gatemsg">Sign in to see your quests.</p><button type="button" id="signin">Sign in with Google</button><button type="button" id="switchaccount" hidden>Use another account</button></div>
 <dialog id="settings"><form method="dialog" id="settingsform"><h2>Settings</h2>
-  <p class="muted">The key stays on this device. Anyone who can use this browser can read it.</p>
-  <label>Gemini API key<input type="password" name="key" autocomplete="off"></label>
-  <label>Gemini model<input name="model" autocomplete="off"></label>
-  <button value="save">Save</button><button value="close" formnovalidate>Close</button><button type="button" id="signout">Sign out</button></form></dialog>
+  <button value="close">Close</button><button type="button" id="signout">Sign out</button></form></dialog>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
