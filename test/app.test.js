@@ -106,3 +106,8 @@ test('every module the app imports is present', async () => {
     for (const [, path] of text.matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)) await readFile(new URL(path, new URL(dir + f, root)));
   }
 });
+
+test('decimals typed with a comma are kept', () => {
+  assert.equal(records.body({ date: '2026-12-28', waist_cm: '82,5' }).rows[0].waist_cm, '82.5');
+  assert.equal(records.sets('2026-12-28', [{ exercise: 'Row', kg: '7,5', reps: '8' }]).rows[0].kg, '7.5');
+});

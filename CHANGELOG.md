@@ -9,6 +9,7 @@
 - Sensei: a large portrait and an icon for each kind of feedback.
 - New pictures: the sensei is neutral, proud or worried depending on your week; the guild manager cheers after a daily or weekly quest; a cardio picture.
 - New boss pictures: cocky, wounded and defeated.
+- Fixed: a waist or weight typed with a comma (82,5) is no longer lost.
 
 ## 1.3.0 (2026-12-26)
 - Attributes: an overall rank (E to S) from the average of the attribute scores.

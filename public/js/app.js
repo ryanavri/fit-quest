@@ -391,7 +391,7 @@ import { PROGRAMME } from './programme.js';
   $('shot').addEventListener('change', () => { if (workout) workout.sent = false; else showWorkout(); });
   // The last weight recorded for a move, to pre-fill the set.
   const lastKg = (name) => { const r = [...table('workouts').map((x) => ({ date: x.date, exercise: x.exercise, kg: x.weight_kg })), ...table('phone-sets')]
-    .filter((x) => x.exercise === name && parseFloat(x.kg)).sort((a, b) => a.date.localeCompare(b.date)).pop(); return r ? parseFloat(r.kg) : ''; };
+    .filter((x) => x.exercise === name && parseFloat(x.kg)).sort((a, b) => a.date.localeCompare(b.date)).pop(); return r ? parseFloat(String(r.kg).replace(',', '.')) : ''; };
   // "3 x 8-12" starts at 3 sets of 8.
   const preset = (text) => { const m = String(text).match(/(\d+)\D+?(\d+)/); return m ? [Math.min(+m[1], 6), +m[2]] : [3, 12]; };
   // A number with - and + buttons; it can also be typed.
@@ -488,6 +488,8 @@ import { PROGRAMME } from './programme.js';
     e.preventDefault();
     const files = [...$('weekshots').files].slice(0, 6), waist = e.target.elements.waist_cm.value, date = iso(new Date());
     if (!files.length && !waist) return weekSay('Nothing to submit yet. Add your screenshots or type your waist.');
+    const cm = Number(waist.replace(',', '.'));
+    if (waist && !(cm >= 1 && cm <= 200)) return weekSay('Type your waist in centimetres, for example 82.5.');
     const button = e.target.querySelector('button'); button.disabled = true; weekSay('Sending...');
     try {
       for (const file of files) if (!sent.has(file)) { await send('addUpload', { quest: 'weekly', date, image: await shrink(file) }); sent.add(file); }
